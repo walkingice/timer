@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timer</title>
+    <style>
+        /* CSS will be added in next steps */
+    </style>
+</head>
+<body>
+    <main class="timer-app">
+        <header>
+            <h1>Timer</h1>
+        </header>
+
+        <section class="timer-display">
+            <div class="time-display">
+                <div class="time-unit">
+                    <div class="time-value" id="hours">00</div>
+                    <div class="time-label">小時</div>
+                    <div class="knob-buttons">
+                        <button type="button" class="knob-btn knob-plus" data-unit="hours" data-action="plus" aria-label="增加小時">+</button>
+                        <button type="button" class="knob-btn knob-minus" data-unit="hours" data-action="minus" aria-label="減少小時">-</button>
+                    </div>
+                </div>
+
+                <div class="time-separator">:</div>
+
+                <div class="time-unit">
+                    <div class="time-value" id="minutes">00</div>
+                    <div class="time-label">分鐘</div>
+                    <div class="knob-buttons">
+                        <button type="button" class="knob-btn knob-plus" data-unit="minutes" data-action="plus" aria-label="增加分鐘">+</button>
+                        <button type="button" class="knob-btn knob-minus" data-unit="minutes" data-action="minus" aria-label="減少分鐘">-</button>
+                    </div>
+                </div>
+
+                <div class="time-separator">:</div>
+
+                <div class="time-unit">
+                    <div class="time-value" id="seconds">00</div>
+                    <div class="time-label">秒</div>
+                    <div class="knob-buttons">
+                        <button type="button" class="knob-btn knob-plus" data-unit="seconds" data-action="plus" aria-label="增加秒數">+</button>
+                        <button type="button" class="knob-btn knob-minus" data-unit="seconds" data-action="minus" aria-label="減少秒數">-</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="timer-controls">
+            <fieldset class="mode-selection">
+                <legend>模式選擇</legend>
+                <div class="radio-group">
+                    <label class="radio-label">
+                        <input type="radio" name="timer-mode" value="countup" id="mode-countup">
+                        <span class="radio-text">正向計時</span>
+                    </label>
+                    <label class="radio-label">
+                        <input type="radio" name="timer-mode" value="countdown" id="mode-countdown" checked>
+                        <span class="radio-text">倒數計時</span>
+                    </label>
+                </div>
+            </fieldset>
+
+            <div class="action-buttons">
+                <button type="button" id="start-btn" class="action-btn primary" aria-label="開始計時">開始</button>
+                <button type="button" id="pause-btn" class="action-btn secondary" disabled aria-label="暫停計時">暫停</button>
+                <button type="button" id="reset-btn" class="action-btn tertiary" aria-label="重置計時器">重置</button>
+            </div>
+        </section>
+    </main>
+
+    <script src="main.js"></script>
+</body>
+</html>
