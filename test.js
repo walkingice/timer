@@ -3,8 +3,16 @@
  * Run with: node test.js
  */
 
-// Import Timer class for Node.js environment
-const Timer = require('./main.js');
+// Import Timer class and utilities for Node.js environment
+const {
+    Timer,
+    formatTime,
+    parseTimeString,
+    isValidTimeRange,
+    validateTimeRange,
+    getTimeComponents,
+    TIMER_LIMITS
+} = require('./main.js');
 
 // Simple test framework
 class TestFramework {
@@ -187,6 +195,149 @@ test.test('Timer callbacks can be set and are callable', function() {
     // Test that callbacks are set (we can't easily test execution without async)
     this.assertTrue(timer.callbacks.onUpdate !== null, 'Update callback should be set');
     this.assertTrue(timer.callbacks.onComplete !== null, 'Complete callback should be set');
+});
+
+// Time Formatting Utilities Tests
+
+test.test('formatTime converts positive seconds to HH:MM:SS format', function() {
+    this.assertEqual(formatTime(0), '00:00:00', 'Zero seconds should format correctly');
+    this.assertEqual(formatTime(59), '00:00:59', '59 seconds should format correctly');
+    this.assertEqual(formatTime(60), '00:01:00', '60 seconds should format correctly');
+    this.assertEqual(formatTime(3661), '01:01:01', '3661 seconds should format correctly');
+    this.assertEqual(formatTime(359999), '99:59:59', 'Maximum value should format correctly');
+});
+
+test.test('formatTime converts negative seconds to HH:MM:SS format with minus sign', function() {
+    this.assertEqual(formatTime(-59), '-00:00:59', 'Negative 59 seconds should format correctly');
+    this.assertEqual(formatTime(-3661), '-01:01:01', 'Negative 3661 seconds should format correctly');
+    this.assertEqual(formatTime(-359999), '-99:59:59', 'Minimum value should format correctly');
+});
+
+test.test('formatTime throws error for invalid input', function() {
+    try {
+        formatTime('invalid');
+        this.assertTrue(false, 'Should have thrown error for invalid input');
+    } catch (error) {
+        this.assertTrue(error.message.includes('must be a valid number'), 'Should throw error for invalid input');
+    }
+});
+
+test.test('parseTimeString converts HH:MM:SS format to seconds', function() {
+    this.assertEqual(parseTimeString('00:00:00'), 0, 'Zero time should parse correctly');
+    this.assertEqual(parseTimeString('00:00:59'), 59, '59 seconds should parse correctly');
+    this.assertEqual(parseTimeString('00:01:00'), 60, '1 minute should parse correctly');
+    this.assertEqual(parseTimeString('01:01:01'), 3661, '1:01:01 should parse correctly');
+    this.assertEqual(parseTimeString('99:59:59'), 359999, 'Maximum value should parse correctly');
+});
+
+test.test('parseTimeString handles negative time strings', function() {
+    this.assertEqual(parseTimeString('-00:00:59'), -59, 'Negative 59 seconds should parse correctly');
+    this.assertEqual(parseTimeString('-01:01:01'), -3661, 'Negative 1:01:01 should parse correctly');
+    this.assertEqual(parseTimeString('-99:59:59'), -359999, 'Minimum value should parse correctly');
+});
+
+test.test('parseTimeString validates format and throws errors for invalid input', function() {
+    try {
+        parseTimeString('invalid');
+        this.assertTrue(false, 'Should have thrown error for invalid format');
+    } catch (error) {
+        this.assertTrue(error.message.includes('Invalid time format'), 'Should throw format error');
+    }
+
+    // Test the actual boundary cases that should work
+    this.assertEqual(parseTimeString('99:59:59'), 359999, 'Maximum valid time should parse');
+
+    try {
+        parseTimeString('00:60:00');
+        this.assertTrue(false, 'Should have thrown error for invalid minutes');
+    } catch (error) {
+        this.assertTrue(error.message.includes('Minutes cannot exceed 59'), 'Should throw minutes error');
+    }
+
+    try {
+        parseTimeString('00:00:60');
+        this.assertTrue(false, 'Should have thrown error for invalid seconds');
+    } catch (error) {
+        this.assertTrue(error.message.includes('Seconds cannot exceed 59'), 'Should throw seconds error');
+    }
+});
+
+test.test('isValidTimeRange checks time values within valid range', function() {
+    this.assertTrue(isValidTimeRange(0), 'Zero should be valid');
+    this.assertTrue(isValidTimeRange(359999), 'Maximum value should be valid');
+    this.assertTrue(isValidTimeRange(-359999), 'Minimum value should be valid');
+    this.assertTrue(isValidTimeRange(300), 'Normal positive value should be valid');
+    this.assertTrue(isValidTimeRange(-300), 'Normal negative value should be valid');
+
+    this.assertFalse(isValidTimeRange(360000), 'Value above maximum should be invalid');
+    this.assertFalse(isValidTimeRange(-360000), 'Value below minimum should be invalid');
+    this.assertFalse(isValidTimeRange('invalid'), 'String input should be invalid');
+    this.assertFalse(isValidTimeRange(NaN), 'NaN should be invalid');
+});
+
+test.test('validateTimeRange clamps values to valid range', function() {
+    this.assertEqual(validateTimeRange(0), 0, 'Zero should remain unchanged');
+    this.assertEqual(validateTimeRange(300), 300, 'Normal value should remain unchanged');
+    this.assertEqual(validateTimeRange(360000), 359999, 'Value above max should be clamped to max');
+    this.assertEqual(validateTimeRange(-360000), -359999, 'Value below min should be clamped to min');
+
+    try {
+        validateTimeRange('invalid');
+        this.assertTrue(false, 'Should have thrown error for invalid input');
+    } catch (error) {
+        this.assertTrue(error.message.includes('must be a valid number'), 'Should throw error for invalid input');
+    }
+});
+
+test.test('getTimeComponents returns correct time breakdown', function() {
+    const components = getTimeComponents(3661);
+
+    this.assertEqual(components.hours, 1, 'Hours should be correct');
+    this.assertEqual(components.minutes, 1, 'Minutes should be correct');
+    this.assertEqual(components.seconds, 1, 'Seconds should be correct');
+    this.assertFalse(components.isNegative, 'Should not be negative');
+    this.assertEqual(components.formatted, '01:01:01', 'Formatted string should be correct');
+});
+
+test.test('getTimeComponents handles negative values', function() {
+    const components = getTimeComponents(-3661);
+
+    this.assertEqual(components.hours, 1, 'Hours should be absolute value');
+    this.assertEqual(components.minutes, 1, 'Minutes should be absolute value');
+    this.assertEqual(components.seconds, 1, 'Seconds should be absolute value');
+    this.assertTrue(components.isNegative, 'Should be marked as negative');
+    this.assertEqual(components.formatted, '-01:01:01', 'Formatted string should include minus sign');
+});
+
+test.test('Timer formatting methods work correctly', function() {
+    const timer = new Timer();
+    timer.setCurrentValue(3661);
+
+    this.assertEqual(timer.getFormattedTime(), '01:01:01', 'getFormattedTime should return correct format');
+
+    const components = timer.getTimeComponents();
+    this.assertEqual(components.hours, 1, 'Timer components should be correct');
+    this.assertEqual(components.minutes, 1, 'Timer components should be correct');
+    this.assertEqual(components.seconds, 1, 'Timer components should be correct');
+});
+
+test.test('Timer setTimeFromString parses and sets time correctly', function() {
+    const timer = new Timer();
+
+    timer.setTimeFromString('01:30:45');
+
+    this.assertEqual(timer.getCurrentValue(), 5445, 'Current value should match parsed time');
+    this.assertEqual(timer.getStartingValue(), 5445, 'Starting value should match parsed time');
+});
+
+test.test('Timer respects time range limits', function() {
+    const timer = new Timer();
+
+    timer.setStartingValue(400000); // Above maximum
+    this.assertEqual(timer.getStartingValue(), 359999, 'Should be clamped to maximum');
+
+    timer.setCurrentValue(-400000); // Below minimum
+    this.assertEqual(timer.getCurrentValue(), -359999, 'Should be clamped to minimum');
 });
 
 // Run all tests
