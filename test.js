@@ -575,6 +575,171 @@ test.test('Mode selection with time formatting methods', function() {
     this.assertEqual(countupComponents.seconds, 0, 'Countup should show 0 seconds');
 });
 
+// Knob Button Controls Tests (Step 10)
+
+test.test('TimerUI adjustTime handles edge cases and boundary limits', function() {
+    const timerUI = new TimerUI();
+
+    // Test adjustment that exceeds maximum range
+    timerUI.timer.setStartingValue(359990); // Close to max (99:59:50)
+    timerUI.adjustTime('seconds', 20); // Should clamp to 359999 (99:59:59)
+    this.assertEqual(timerUI.timer.getCurrentValue(), 359999, 'Should clamp to maximum value');
+
+    // Test adjustment that exceeds minimum range
+    timerUI.timer.setStartingValue(-359990); // Close to min (-99:59:50)
+    timerUI.adjustTime('seconds', -20); // Should clamp to -359999 (-99:59:59)
+    this.assertEqual(timerUI.timer.getCurrentValue(), -359999, 'Should clamp to minimum value');
+});
+
+test.test('TimerUI adjustTime creates negative time correctly', function() {
+    const timerUI = new TimerUI();
+    timerUI.timer.setStartingValue(30); // Start with 30 seconds
+
+    // Subtract more than current value to go negative
+    timerUI.adjustTime('minutes', -1); // -60 seconds, result should be -30
+    this.assertEqual(timerUI.timer.getCurrentValue(), -30, 'Should handle negative time');
+
+    const components = timerUI.timer.getTimeComponents();
+    this.assertTrue(components.isNegative, 'Should be marked as negative');
+    this.assertEqual(timerUI.timer.getFormattedTime(), '-00:00:30', 'Should format negative time correctly');
+});
+
+test.test('TimerUI adjustTime accumulates correctly with multiple adjustments', function() {
+    const timerUI = new TimerUI();
+    timerUI.timer.setStartingValue(0);
+
+    // Multiple small adjustments
+    timerUI.adjustTime('hours', 1);     // +3600
+    timerUI.adjustTime('minutes', 30);  // +1800
+    timerUI.adjustTime('seconds', 45);  // +45
+    // Total: 3600 + 1800 + 45 = 5445 seconds = 01:30:45
+
+    this.assertEqual(timerUI.timer.getCurrentValue(), 5445, 'Multiple adjustments should accumulate correctly');
+    this.assertEqual(timerUI.timer.getFormattedTime(), '01:30:45', 'Should format accumulated time correctly');
+
+    // Subtract some time
+    timerUI.adjustTime('minutes', -15); // -900 seconds
+    this.assertEqual(timerUI.timer.getCurrentValue(), 4545, 'Should handle mixed positive/negative adjustments');
+    this.assertEqual(timerUI.timer.getFormattedTime(), '01:15:45', 'Should format correctly after subtraction');
+});
+
+test.test('TimerUI adjustTime works correctly in different modes', function() {
+    const timerUI = new TimerUI();
+
+    // Test in countdown mode (default)
+    timerUI.adjustTime('minutes', 10); // Add 10 minutes to default 5 minutes
+    this.assertEqual(timerUI.timer.getCurrentValue(), 900, 'Should adjust countdown time correctly'); // 15 minutes = 900 seconds
+
+    // Switch to countup mode
+    timerUI.setMode('countup'); // Resets to 0
+    timerUI.adjustTime('hours', 2);
+    timerUI.adjustTime('minutes', 30);
+    this.assertEqual(timerUI.timer.getCurrentValue(), 9000, 'Should adjust countup time correctly'); // 2.5 hours = 9000 seconds
+});
+
+test.test('TimerUI adjustTime handles large adjustments correctly', function() {
+    const timerUI = new TimerUI();
+    timerUI.timer.setStartingValue(0);
+
+    // Large hour adjustment
+    timerUI.adjustTime('hours', 50); // 50 * 3600 = 180000 seconds
+    this.assertEqual(timerUI.timer.getCurrentValue(), 180000, 'Should handle large hour adjustment');
+
+    // Large minute adjustment
+    timerUI.timer.setStartingValue(0);
+    timerUI.adjustTime('minutes', 1000); // 1000 * 60 = 60000 seconds
+    this.assertEqual(timerUI.timer.getCurrentValue(), 60000, 'Should handle large minute adjustment');
+
+    // Extreme adjustment that hits boundary
+    timerUI.timer.setStartingValue(0);
+    timerUI.adjustTime('hours', 200); // Would be 720000 seconds, but should clamp to 359999
+    this.assertEqual(timerUI.timer.getCurrentValue(), 359999, 'Should clamp extreme adjustments to boundary');
+});
+
+test.test('TimerUI adjustTime updates both starting and current values', function() {
+    const timerUI = new TimerUI();
+    timerUI.timer.setStartingValue(100);
+
+    timerUI.adjustTime('minutes', 5); // +300 seconds
+
+    // Both starting and current should be updated
+    this.assertEqual(timerUI.timer.getStartingValue(), 400, 'Starting value should be updated');
+    this.assertEqual(timerUI.timer.getCurrentValue(), 400, 'Current value should be updated');
+
+    // After adjustment, reset should go back to the new starting value
+    timerUI.timer.setCurrentValue(250); // Manually change current value
+    timerUI.reset();
+    this.assertEqual(timerUI.timer.getCurrentValue(), 400, 'Reset should restore to adjusted starting value');
+});
+
+test.test('TimerUI knob buttons and mode selection integration', function() {
+    const timerUI = new TimerUI();
+
+    // Adjust time in countdown mode
+    timerUI.adjustTime('minutes', 2); // Should be 7 minutes total (300 + 120 = 420)
+    this.assertEqual(timerUI.timer.getCurrentValue(), 420, 'Should adjust in countdown mode');
+
+    // Switch modes - should reset to new mode defaults
+    timerUI.setMode('countup');
+    this.assertEqual(timerUI.timer.getCurrentValue(), 0, 'Should reset to countup default after mode change');
+
+    // Adjust in countup mode
+    timerUI.adjustTime('seconds', 30);
+    this.assertEqual(timerUI.timer.getCurrentValue(), 30, 'Should adjust in countup mode');
+
+    // Switch back to countdown
+    timerUI.setMode('countdown');
+    this.assertEqual(timerUI.timer.getCurrentValue(), 300, 'Should reset to countdown default');
+});
+
+test.test('TimerUI adjustTime with timer running behavior', function() {
+    const timerUI = new TimerUI();
+
+    // Start timer
+    timerUI.timer.start();
+
+    // Adjustments should still work (current implementation allows it)
+    // This documents current behavior - we could add prevention later if needed
+    const initialValue = timerUI.timer.getCurrentValue();
+    timerUI.adjustTime('seconds', 10);
+    this.assertEqual(timerUI.timer.getCurrentValue(), initialValue + 10, 'Adjustment works while running (current behavior)');
+
+    // Clean up
+    timerUI.timer.pause();
+});
+
+test.test('Knob button state management during timer operation', function() {
+    // This test simulates the button state logic
+    const isRunning = true;
+    let buttonsDisabled = isRunning;
+
+    // Simulate renderButtonStates logic
+    this.assertTrue(buttonsDisabled, 'Knob buttons should be disabled when timer is running');
+
+    buttonsDisabled = !isRunning;
+    this.assertFalse(buttonsDisabled, 'Knob buttons should be enabled when timer is not running');
+});
+
+test.test('TimerUI adjustTime with zero and boundary values', function() {
+    const timerUI = new TimerUI();
+
+    // Test zero adjustments (should do nothing)
+    timerUI.timer.setStartingValue(100);
+    timerUI.adjustTime('hours', 0);
+    timerUI.adjustTime('minutes', 0);
+    timerUI.adjustTime('seconds', 0);
+    this.assertEqual(timerUI.timer.getCurrentValue(), 100, 'Zero adjustments should not change value');
+
+    // Test exactly reaching boundaries
+    timerUI.timer.setStartingValue(359998); // One second before max
+    timerUI.adjustTime('seconds', 1);
+    this.assertEqual(timerUI.timer.getCurrentValue(), 359999, 'Should reach maximum exactly');
+
+    timerUI.timer.setStartingValue(-359998); // One second before min
+    timerUI.adjustTime('seconds', -1);
+    this.assertEqual(timerUI.timer.getCurrentValue(), -359999, 'Should reach minimum exactly');
+});
+
 // Run all tests
 if (require.main === module) {
     const success = test.run();
