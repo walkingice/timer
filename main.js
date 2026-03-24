@@ -276,9 +276,9 @@ class Timer {
             if (this.mode === 'countdown') {
                 this.current_value--;
 
-                // Check if countdown reached zero
-                if (this.current_value <= 0) {
-                    this.current_value = 0;
+                // Check minimum limit (-99:59:59)
+                if (this.current_value <= TIMER_LIMITS.MIN_SECONDS) {
+                    this.current_value = TIMER_LIMITS.MIN_SECONDS;
                     this.stop();
 
                     if (this.callbacks.onComplete) {

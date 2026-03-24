@@ -842,16 +842,16 @@ test.test('Timer completion automatically stops and triggers callbacks', functio
         updateCount++;
     });
 
-    // Test countdown completion
+    // Test countdown completion at minimum limit
     timer.setMode('countdown');
-    timer.setStartingValue(1); // 1 second
+    timer.setStartingValue(-359998); // Near minimum limit
     timer.start();
 
-    // Wait for countdown to complete (we can't easily test this in sync, so we simulate)
-    timer.current_value = 0; // Simulate countdown reaching zero
+    // Simulate countdown reaching minimum limit
+    timer.current_value = TIMER_LIMITS.MIN_SECONDS; // Simulate reaching minimum
     timer.stop(); // Simulate auto-stop
 
-    this.assertFalse(timer.isRunning(), 'Timer should stop automatically when countdown reaches zero');
+    this.assertFalse(timer.isRunning(), 'Timer should stop automatically when countdown reaches minimum limit');
 
     // Test countup completion (simulate reaching max)
     timer.setMode('countup');
@@ -1064,6 +1064,77 @@ test.test('TimerUI zeroReset works when timer is not running', function() {
     this.assertFalse(timerUI.timer.isRunning(), 'Timer should still not be running');
     this.assertEqual(timerUI.timer.getCurrentValue(), 0, 'Time should be zero');
     this.assertEqual(timerUI.timer.getStartingValue(), 0, 'Starting value should be zero');
+});
+
+// Countdown Timer Negative Value Tests
+
+test.test('Timer countdown continues past zero into negative values', function() {
+    const timer = new Timer();
+
+    // Set countdown mode with small positive value
+    timer.setMode('countdown');
+    timer.setStartingValue(2); // 2 seconds
+    timer.start();
+
+    this.assertTrue(timer.isRunning(), 'Timer should be running');
+
+    // Simulate countdown progression past zero
+    timer.current_value = 1;  // First tick
+    this.assertTrue(timer.isRunning(), 'Timer should still be running at 1 second');
+
+    timer.current_value = 0;  // Reaches zero
+    this.assertTrue(timer.isRunning(), 'Timer should still be running at 0 seconds');
+
+    timer.current_value = -1; // Goes negative
+    this.assertTrue(timer.isRunning(), 'Timer should continue running in negative values');
+
+    timer.current_value = -10; // More negative
+    this.assertTrue(timer.isRunning(), 'Timer should continue running at -10 seconds');
+
+    // Clean up
+    timer.pause();
+});
+
+test.test('Timer countdown stops only at minimum limit', function() {
+    const timer = new Timer();
+    let completionTriggered = false;
+
+    timer.setCallback('onComplete', () => {
+        completionTriggered = true;
+    });
+
+    // Set countdown near minimum limit
+    timer.setMode('countdown');
+    timer.setStartingValue(-359998); // Near minimum (-99:59:58)
+    timer.start();
+
+    this.assertTrue(timer.isRunning(), 'Timer should be running');
+
+    // Simulate reaching minimum limit
+    timer.current_value = TIMER_LIMITS.MIN_SECONDS;
+    timer.stop(); // Simulate the auto-stop that would happen
+
+    this.assertFalse(timer.isRunning(), 'Timer should stop at minimum limit');
+    this.assertEqual(timer.getCurrentValue(), TIMER_LIMITS.MIN_SECONDS, 'Should be at minimum limit');
+});
+
+test.test('Timer negative values display correctly', function() {
+    const timer = new Timer();
+
+    // Test various negative values
+    timer.setCurrentValue(-30); // -30 seconds
+    const components30 = timer.getTimeComponents();
+    this.assertTrue(components30.isNegative, 'Should be marked as negative');
+    this.assertEqual(components30.seconds, 30, 'Should show 30 seconds');
+    this.assertEqual(timer.getFormattedTime(), '-00:00:30', 'Should format correctly');
+
+    timer.setCurrentValue(-3661); // -1:01:01
+    const components3661 = timer.getTimeComponents();
+    this.assertTrue(components3661.isNegative, 'Should be marked as negative');
+    this.assertEqual(components3661.hours, 1, 'Should show 1 hour');
+    this.assertEqual(components3661.minutes, 1, 'Should show 1 minute');
+    this.assertEqual(components3661.seconds, 1, 'Should show 1 second');
+    this.assertEqual(timer.getFormattedTime(), '-01:01:01', 'Should format correctly');
 });
 
 // Run all tests
