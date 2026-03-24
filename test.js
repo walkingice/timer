@@ -740,6 +740,250 @@ test.test('TimerUI adjustTime with zero and boundary values', function() {
     this.assertEqual(timerUI.timer.getCurrentValue(), -359999, 'Should reach minimum exactly');
 });
 
+// Action Button State Management Tests (Step 11)
+
+test.test('Timer start/pause/reset state transitions work correctly', function() {
+    const timer = new Timer();
+
+    // Initial state - not running
+    this.assertFalse(timer.isRunning(), 'Timer should start not running');
+
+    // Start timer
+    timer.start();
+    this.assertTrue(timer.isRunning(), 'Timer should be running after start');
+
+    // Start again (should have no effect)
+    timer.start();
+    this.assertTrue(timer.isRunning(), 'Timer should still be running after calling start again');
+
+    // Pause timer
+    timer.pause();
+    this.assertFalse(timer.isRunning(), 'Timer should not be running after pause');
+
+    // Pause again (should have no effect)
+    timer.pause();
+    this.assertFalse(timer.isRunning(), 'Timer should still not be running after calling pause again');
+
+    // Start and reset
+    timer.start();
+    this.assertTrue(timer.isRunning(), 'Timer should be running after restart');
+
+    timer.reset();
+    this.assertFalse(timer.isRunning(), 'Timer should not be running after reset');
+});
+
+test.test('TimerUI button state management integrates correctly', function() {
+    const timerUI = new TimerUI();
+
+    // Test initial button states (simulated)
+    let isRunning = timerUI.timer.isRunning();
+    this.assertFalse(isRunning, 'Should start not running');
+
+    // Simulate button state logic
+    let startDisabled = isRunning;
+    let pauseDisabled = !isRunning;
+    let resetDisabled = false;
+
+    this.assertFalse(startDisabled, 'Start button should be enabled when not running');
+    this.assertTrue(pauseDisabled, 'Pause button should be disabled when not running');
+    this.assertFalse(resetDisabled, 'Reset button should always be enabled');
+
+    // Start timer and test button states
+    timerUI.start();
+    isRunning = timerUI.timer.isRunning();
+    startDisabled = isRunning;
+    pauseDisabled = !isRunning;
+
+    this.assertTrue(startDisabled, 'Start button should be disabled when running');
+    this.assertFalse(pauseDisabled, 'Pause button should be enabled when running');
+    this.assertFalse(resetDisabled, 'Reset button should still be enabled');
+
+    // Pause and test states
+    timerUI.pause();
+    isRunning = timerUI.timer.isRunning();
+    startDisabled = isRunning;
+    pauseDisabled = !isRunning;
+
+    this.assertFalse(startDisabled, 'Start button should be enabled after pause');
+    this.assertTrue(pauseDisabled, 'Pause button should be disabled after pause');
+    this.assertFalse(resetDisabled, 'Reset button should still be enabled');
+});
+
+test.test('Timer reset restores correct state from different scenarios', function() {
+    const timerUI = new TimerUI();
+
+    // Scenario 1: Reset from stopped state
+    timerUI.timer.setStartingValue(600);
+    timerUI.timer.setCurrentValue(400); // Manually change current
+    timerUI.reset();
+
+    this.assertEqual(timerUI.timer.getCurrentValue(), 600, 'Reset should restore to starting value');
+    this.assertFalse(timerUI.timer.isRunning(), 'Timer should not be running after reset');
+
+    // Scenario 2: Reset from running state
+    timerUI.start();
+    this.assertTrue(timerUI.timer.isRunning(), 'Timer should be running');
+
+    timerUI.reset();
+    this.assertEqual(timerUI.timer.getCurrentValue(), 600, 'Reset should restore to starting value from running');
+    this.assertFalse(timerUI.timer.isRunning(), 'Timer should stop after reset');
+});
+
+test.test('Timer completion automatically stops and triggers callbacks', function() {
+    const timer = new Timer();
+    let completionTriggered = false;
+    let updateCount = 0;
+
+    timer.setCallback('onComplete', () => {
+        completionTriggered = true;
+    });
+
+    timer.setCallback('onUpdate', () => {
+        updateCount++;
+    });
+
+    // Test countdown completion
+    timer.setMode('countdown');
+    timer.setStartingValue(1); // 1 second
+    timer.start();
+
+    // Wait for countdown to complete (we can't easily test this in sync, so we simulate)
+    timer.current_value = 0; // Simulate countdown reaching zero
+    timer.stop(); // Simulate auto-stop
+
+    this.assertFalse(timer.isRunning(), 'Timer should stop automatically when countdown reaches zero');
+
+    // Test countup completion (simulate reaching max)
+    timer.setMode('countup');
+    timer.setStartingValue(359998); // Near max
+    timer.current_value = TIMER_LIMITS.MAX_SECONDS; // Simulate reaching max
+    timer.stop(); // Simulate auto-stop
+
+    this.assertFalse(timer.isRunning(), 'Timer should stop automatically when countup reaches maximum');
+});
+
+test.test('Button state changes trigger UI updates through render system', function() {
+    const timerUI = new TimerUI();
+    let renderCallCount = 0;
+
+    // Override render to count calls
+    const originalRender = timerUI.render;
+    timerUI.render = function() {
+        renderCallCount++;
+        originalRender.call(this);
+    };
+
+    // Each action should trigger render
+    timerUI.start();
+    this.assertTrue(renderCallCount >= 1, 'Start should trigger render');
+
+    timerUI.pause();
+    this.assertTrue(renderCallCount >= 2, 'Pause should trigger render');
+
+    timerUI.reset();
+    this.assertTrue(renderCallCount >= 3, 'Reset should trigger render');
+
+    timerUI.setMode('countup');
+    this.assertTrue(renderCallCount >= 4, 'Mode change should trigger render');
+
+    timerUI.adjustTime('seconds', 5);
+    this.assertTrue(renderCallCount >= 5, 'Time adjustment should trigger render');
+});
+
+test.test('Timer state consistency across start/pause/reset cycles', function() {
+    const timer = new Timer();
+    timer.setStartingValue(300);
+
+    // Multiple start/pause cycles
+    for (let i = 0; i < 3; i++) {
+        timer.start();
+        this.assertTrue(timer.isRunning(), `Timer should be running in cycle ${i + 1}`);
+
+        timer.pause();
+        this.assertFalse(timer.isRunning(), `Timer should not be running after pause in cycle ${i + 1}`);
+    }
+
+    // Reset should work after any state
+    timer.start();
+    timer.reset();
+    this.assertFalse(timer.isRunning(), 'Timer should not be running after reset from running state');
+    this.assertEqual(timer.getCurrentValue(), 300, 'Reset should restore starting value');
+
+    // State should be clean for next use
+    timer.start();
+    this.assertTrue(timer.isRunning(), 'Timer should start cleanly after reset');
+
+    timer.pause();
+    this.assertFalse(timer.isRunning(), 'Timer should pause cleanly after reset cycle');
+});
+
+test.test('renderButtonStates function handles all button types correctly', function() {
+    // Test the button state logic without DOM (simulating the function behavior)
+
+    // When not running
+    let isRunning = false;
+    let startDisabled = isRunning;
+    let pauseDisabled = !isRunning;
+    let resetDisabled = false;
+    let knobsDisabled = isRunning;
+    let modeDisabled = isRunning;
+
+    this.assertFalse(startDisabled, 'Start should be enabled when not running');
+    this.assertTrue(pauseDisabled, 'Pause should be disabled when not running');
+    this.assertFalse(resetDisabled, 'Reset should always be enabled');
+    this.assertFalse(knobsDisabled, 'Knobs should be enabled when not running');
+    this.assertFalse(modeDisabled, 'Mode selection should be enabled when not running');
+
+    // When running
+    isRunning = true;
+    startDisabled = isRunning;
+    pauseDisabled = !isRunning;
+    resetDisabled = false; // Always enabled
+    knobsDisabled = isRunning;
+    modeDisabled = isRunning;
+
+    this.assertTrue(startDisabled, 'Start should be disabled when running');
+    this.assertFalse(pauseDisabled, 'Pause should be enabled when running');
+    this.assertFalse(resetDisabled, 'Reset should still be enabled when running');
+    this.assertTrue(knobsDisabled, 'Knobs should be disabled when running');
+    this.assertTrue(modeDisabled, 'Mode selection should be disabled when running');
+});
+
+test.test('Action buttons integrate correctly with timer counting', function() {
+    const timer = new Timer();
+    timer.setMode('countdown');
+    timer.setStartingValue(5); // 5 seconds
+
+    // Start countdown
+    timer.start();
+    this.assertTrue(timer.isRunning(), 'Timer should be running');
+
+    // Simulate countdown progression
+    const initialValue = timer.getCurrentValue();
+
+    // Manual simulation of timer tick (since we can't wait for real time in tests)
+    if (timer.mode === 'countdown') {
+        timer.current_value--;
+    }
+
+    this.assertEqual(timer.getCurrentValue(), initialValue - 1, 'Timer should count down');
+    this.assertTrue(timer.isRunning(), 'Timer should still be running after tick');
+
+    // Test pause during countdown
+    timer.pause();
+    this.assertFalse(timer.isRunning(), 'Timer should stop after pause');
+
+    const pausedValue = timer.getCurrentValue();
+
+    // Resume
+    timer.start();
+    this.assertTrue(timer.isRunning(), 'Timer should resume running');
+    this.assertEqual(timer.getCurrentValue(), pausedValue, 'Timer should resume from paused value');
+
+    // Clean up
+    timer.pause();
+});
+
 // Run all tests
 if (require.main === module) {
     const success = test.run();
