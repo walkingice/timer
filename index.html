@@ -62,7 +62,7 @@
         .time-display {
             display: flex;
             justify-content: center;
-            align-items: center;
+            align-items: baseline;
             gap: 0.5rem;
             margin-bottom: 1.5rem;
         }
@@ -91,6 +91,11 @@
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             position: relative;
             overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 4rem;
+            box-sizing: border-box;
         }
 
         .time-value::before {
@@ -119,6 +124,10 @@
             font-weight: 700;
             color: #2d3748;
             line-height: 1;
+            display: flex;
+            align-items: center;
+            height: 4rem;
+            margin-bottom: 0.5rem;
         }
 
         /* Knob buttons */
