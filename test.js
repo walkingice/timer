@@ -11,7 +11,12 @@ const {
     isValidTimeRange,
     validateTimeRange,
     getTimeComponents,
-    TIMER_LIMITS
+    TIMER_LIMITS,
+    TimerUI,
+    renderTimeDisplay,
+    renderModeSelection,
+    renderButtonStates,
+    renderTimerState
 } = require('./main.js');
 
 // Simple test framework
@@ -338,6 +343,104 @@ test.test('Timer respects time range limits', function() {
 
     timer.setCurrentValue(-400000); // Below minimum
     this.assertEqual(timer.getCurrentValue(), -359999, 'Should be clamped to minimum');
+});
+
+// UI Rendering System Tests
+
+test.test('TimerUI can be instantiated without DOM', function() {
+    const timerUI = new TimerUI();
+
+    this.assertTrue(timerUI.timer instanceof Timer, 'Should contain a Timer instance');
+    this.assertFalse(timerUI.isInitialized, 'Should not be initialized without DOM');
+});
+
+test.test('TimerUI timer methods work correctly', function() {
+    const timerUI = new TimerUI();
+
+    // Test setMode
+    timerUI.setMode('countup');
+    this.assertEqual(timerUI.timer.getMode(), 'countup', 'Should set timer mode');
+
+    // Test adjustTime
+    timerUI.adjustTime('hours', 2);
+    this.assertEqual(timerUI.timer.getCurrentValue(), 7200, 'Should adjust time by hours');
+
+    timerUI.adjustTime('minutes', 30);
+    this.assertEqual(timerUI.timer.getCurrentValue(), 9000, 'Should adjust time by minutes');
+
+    timerUI.adjustTime('seconds', 45);
+    this.assertEqual(timerUI.timer.getCurrentValue(), 9045, 'Should adjust time by seconds');
+
+    // Test negative adjustment
+    timerUI.adjustTime('hours', -1);
+    this.assertEqual(timerUI.timer.getCurrentValue(), 5445, 'Should handle negative adjustment');
+});
+
+test.test('TimerUI adjustTime handles different units correctly', function() {
+    const timerUI = new TimerUI();
+    timerUI.timer.setStartingValue(0); // Start from zero
+
+    // Test each unit individually
+    timerUI.adjustTime('hours', 1);
+    this.assertEqual(timerUI.timer.getCurrentValue(), 3600, 'One hour should equal 3600 seconds');
+
+    timerUI.timer.setStartingValue(0);
+    timerUI.adjustTime('minutes', 1);
+    this.assertEqual(timerUI.timer.getCurrentValue(), 60, 'One minute should equal 60 seconds');
+
+    timerUI.timer.setStartingValue(0);
+    timerUI.adjustTime('seconds', 1);
+    this.assertEqual(timerUI.timer.getCurrentValue(), 1, 'One second should equal 1 second');
+});
+
+test.test('TimerUI timer control methods work', function() {
+    const timerUI = new TimerUI();
+
+    // Test start
+    timerUI.start();
+    this.assertTrue(timerUI.timer.isRunning(), 'Timer should be running after start');
+
+    // Test pause
+    timerUI.pause();
+    this.assertFalse(timerUI.timer.isRunning(), 'Timer should not be running after pause');
+
+    // Test reset
+    timerUI.timer.setCurrentValue(150);
+    timerUI.reset();
+    this.assertEqual(timerUI.timer.getCurrentValue(), timerUI.timer.getStartingValue(), 'Should reset to starting value');
+});
+
+test.test('TimerUI getTimer returns timer instance', function() {
+    const timerUI = new TimerUI();
+    const timer = timerUI.getTimer();
+
+    this.assertTrue(timer instanceof Timer, 'Should return Timer instance');
+    this.assertEqual(timer, timerUI.timer, 'Should return the same timer instance');
+});
+
+test.test('Render functions handle null/undefined gracefully', function() {
+    // These functions should not throw errors when DOM elements are not available
+    try {
+        renderTimeDisplay(3661);
+        renderModeSelection('countup');
+        renderButtonStates(true);
+
+        const timer = new Timer();
+        renderTimerState(timer);
+        renderTimerState(null);
+
+        this.assertTrue(true, 'Render functions should handle missing DOM gracefully');
+    } catch (error) {
+        this.assertTrue(false, `Render functions should not throw errors: ${error.message}`);
+    }
+});
+
+test.test('UI rendering functions are exported and callable', function() {
+    this.assertTrue(typeof renderTimeDisplay === 'function', 'renderTimeDisplay should be a function');
+    this.assertTrue(typeof renderModeSelection === 'function', 'renderModeSelection should be a function');
+    this.assertTrue(typeof renderButtonStates === 'function', 'renderButtonStates should be a function');
+    this.assertTrue(typeof renderTimerState === 'function', 'renderTimerState should be a function');
+    this.assertTrue(typeof TimerUI === 'function', 'TimerUI should be a constructor function');
 });
 
 // Run all tests

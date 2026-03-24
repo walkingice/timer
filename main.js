@@ -375,6 +375,342 @@ class Timer {
     }
 }
 
+// UI Rendering System
+
+/**
+ * DOM element references for UI components
+ */
+let domElements = {};
+
+/**
+ * Initialize DOM element references
+ * Should be called when DOM is ready (DOMContentLoaded)
+ */
+function initializeDOM() {
+    // Skip if in Node.js environment (for testing)
+    if (typeof document === 'undefined') {
+        return;
+    }
+
+    domElements = {
+        // Time display elements
+        hoursDisplay: document.getElementById('hours'),
+        minutesDisplay: document.getElementById('minutes'),
+        secondsDisplay: document.getElementById('seconds'),
+
+        // Mode selection
+        modeCountup: document.getElementById('mode-countup'),
+        modeCountdown: document.getElementById('mode-countdown'),
+
+        // Action buttons
+        startBtn: document.getElementById('start-btn'),
+        pauseBtn: document.getElementById('pause-btn'),
+        resetBtn: document.getElementById('reset-btn'),
+
+        // Knob buttons
+        hoursPlus: document.querySelector('[data-unit="hours"][data-action="plus"]'),
+        hoursMinus: document.querySelector('[data-unit="hours"][data-action="minus"]'),
+        minutesPlus: document.querySelector('[data-unit="minutes"][data-action="plus"]'),
+        minutesMinus: document.querySelector('[data-unit="minutes"][data-action="minus"]'),
+        secondsPlus: document.querySelector('[data-unit="seconds"][data-action="plus"]'),
+        secondsMinus: document.querySelector('[data-unit="seconds"][data-action="minus"]'),
+
+        // Container elements for state styling
+        timerApp: document.querySelector('.timer-app'),
+        timeValues: document.querySelectorAll('.time-value')
+    };
+}
+
+/**
+ * Render time display from timer current value
+ * @param {number} totalSeconds - Time value in seconds
+ */
+function renderTimeDisplay(totalSeconds) {
+    if (!domElements.hoursDisplay) return;
+
+    const components = getTimeComponents(totalSeconds);
+
+    // Update display values with proper formatting
+    domElements.hoursDisplay.textContent = components.hours.toString().padStart(2, '0');
+    domElements.minutesDisplay.textContent = components.minutes.toString().padStart(2, '0');
+    domElements.secondsDisplay.textContent = components.seconds.toString().padStart(2, '0');
+
+    // Apply negative styling if needed
+    domElements.timeValues.forEach(element => {
+        if (components.isNegative) {
+            element.classList.add('negative');
+        } else {
+            element.classList.remove('negative');
+        }
+    });
+
+    // Add update animation effect
+    domElements.timeValues.forEach(element => {
+        element.classList.add('updating');
+        setTimeout(() => element.classList.remove('updating'), 300);
+    });
+}
+
+/**
+ * Render timer mode selection
+ * @param {string} mode - Current timer mode ('countup' or 'countdown')
+ */
+function renderModeSelection(mode) {
+    if (!domElements.modeCountup || !domElements.modeCountdown) return;
+
+    domElements.modeCountup.checked = (mode === 'countup');
+    domElements.modeCountdown.checked = (mode === 'countdown');
+}
+
+/**
+ * Render button states based on timer status
+ * @param {boolean} isRunning - Whether timer is currently running
+ */
+function renderButtonStates(isRunning) {
+    if (!domElements.startBtn) return;
+
+    // Action buttons state
+    domElements.startBtn.disabled = isRunning;
+    domElements.pauseBtn.disabled = !isRunning;
+    domElements.resetBtn.disabled = false; // Always enabled
+
+    // Knob buttons state (disabled when running)
+    const knobButtons = [
+        domElements.hoursPlus, domElements.hoursMinus,
+        domElements.minutesPlus, domElements.minutesMinus,
+        domElements.secondsPlus, domElements.secondsMinus
+    ];
+
+    knobButtons.forEach(button => {
+        if (button) {
+            button.disabled = isRunning;
+        }
+    });
+
+    // Mode selection (disabled when running)
+    if (domElements.modeCountup) domElements.modeCountup.disabled = isRunning;
+    if (domElements.modeCountdown) domElements.modeCountdown.disabled = isRunning;
+
+    // App container styling
+    if (domElements.timerApp) {
+        if (isRunning) {
+            domElements.timerApp.classList.add('running');
+        } else {
+            domElements.timerApp.classList.remove('running');
+        }
+    }
+
+    // Start button animation when running
+    if (domElements.startBtn && isRunning) {
+        domElements.startBtn.classList.add('running');
+    } else if (domElements.startBtn) {
+        domElements.startBtn.classList.remove('running');
+    }
+}
+
+/**
+ * Complete UI render from timer state
+ * @param {Timer} timer - Timer instance to render
+ */
+function renderTimerState(timer) {
+    if (!timer) return;
+
+    const state = timer.getState();
+
+    renderTimeDisplay(state.current_value);
+    renderModeSelection(state.mode);
+    renderButtonStates(state.is_running);
+}
+
+/**
+ * Timer UI Controller Class
+ * Manages the connection between Timer model and DOM
+ */
+class TimerUI {
+    constructor() {
+        this.timer = new Timer();
+        this.isInitialized = false;
+    }
+
+    /**
+     * Initialize the UI controller
+     * Sets up DOM references and event listeners
+     */
+    initialize() {
+        initializeDOM();
+
+        if (!domElements.hoursDisplay) {
+            console.warn('Timer UI: DOM elements not found. Make sure HTML is loaded.');
+            return;
+        }
+
+        this.setupEventListeners();
+        this.setupTimerCallbacks();
+        this.render(); // Initial render
+
+        this.isInitialized = true;
+    }
+
+    /**
+     * Set up event listeners for UI interactions
+     */
+    setupEventListeners() {
+        // Action buttons
+        if (domElements.startBtn) {
+            domElements.startBtn.addEventListener('click', () => this.start());
+        }
+        if (domElements.pauseBtn) {
+            domElements.pauseBtn.addEventListener('click', () => this.pause());
+        }
+        if (domElements.resetBtn) {
+            domElements.resetBtn.addEventListener('click', () => this.reset());
+        }
+
+        // Mode selection
+        if (domElements.modeCountup) {
+            domElements.modeCountup.addEventListener('change', () => {
+                if (domElements.modeCountup.checked) {
+                    this.setMode('countup');
+                }
+            });
+        }
+        if (domElements.modeCountdown) {
+            domElements.modeCountdown.addEventListener('change', () => {
+                if (domElements.modeCountdown.checked) {
+                    this.setMode('countdown');
+                }
+            });
+        }
+
+        // Knob buttons - Hours
+        if (domElements.hoursPlus) {
+            domElements.hoursPlus.addEventListener('click', () => this.adjustTime('hours', 1));
+        }
+        if (domElements.hoursMinus) {
+            domElements.hoursMinus.addEventListener('click', () => this.adjustTime('hours', -1));
+        }
+
+        // Knob buttons - Minutes
+        if (domElements.minutesPlus) {
+            domElements.minutesPlus.addEventListener('click', () => this.adjustTime('minutes', 1));
+        }
+        if (domElements.minutesMinus) {
+            domElements.minutesMinus.addEventListener('click', () => this.adjustTime('minutes', -1));
+        }
+
+        // Knob buttons - Seconds
+        if (domElements.secondsPlus) {
+            domElements.secondsPlus.addEventListener('click', () => this.adjustTime('seconds', 1));
+        }
+        if (domElements.secondsMinus) {
+            domElements.secondsMinus.addEventListener('click', () => this.adjustTime('seconds', -1));
+        }
+    }
+
+    /**
+     * Set up timer model callbacks
+     */
+    setupTimerCallbacks() {
+        this.timer.setCallback('onUpdate', () => {
+            this.render();
+        });
+
+        this.timer.setCallback('onModeChange', () => {
+            this.render();
+        });
+
+        this.timer.setCallback('onComplete', () => {
+            this.render();
+            // Could add completion notification here
+        });
+    }
+
+    /**
+     * Render the complete UI from timer state
+     */
+    render() {
+        renderTimerState(this.timer);
+    }
+
+    /**
+     * Start the timer
+     */
+    start() {
+        this.timer.start();
+        this.render();
+    }
+
+    /**
+     * Pause the timer
+     */
+    pause() {
+        this.timer.pause();
+        this.render();
+    }
+
+    /**
+     * Reset the timer
+     */
+    reset() {
+        this.timer.reset();
+        this.render();
+    }
+
+    /**
+     * Set timer mode
+     * @param {string} mode - 'countup' or 'countdown'
+     */
+    setMode(mode) {
+        this.timer.setMode(mode);
+        this.render();
+    }
+
+    /**
+     * Adjust time by specified unit and amount
+     * @param {string} unit - 'hours', 'minutes', or 'seconds'
+     * @param {number} amount - Amount to adjust (positive or negative)
+     */
+    adjustTime(unit, amount) {
+        const currentSeconds = this.timer.getCurrentValue();
+        let adjustmentSeconds = 0;
+
+        switch (unit) {
+            case 'hours':
+                adjustmentSeconds = amount * 3600;
+                break;
+            case 'minutes':
+                adjustmentSeconds = amount * 60;
+                break;
+            case 'seconds':
+                adjustmentSeconds = amount;
+                break;
+        }
+
+        const newValue = currentSeconds + adjustmentSeconds;
+        this.timer.setStartingValue(newValue); // Also updates current value
+        this.render();
+    }
+
+    /**
+     * Get the timer instance
+     * @returns {Timer} Timer instance
+     */
+    getTimer() {
+        return this.timer;
+    }
+}
+
+// Global timer UI instance (will be initialized when DOM is ready)
+let timerUI = null;
+
+// Initialize when DOM is loaded
+if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', () => {
+        timerUI = new TimerUI();
+        timerUI.initialize();
+    });
+}
+
 // Export for Node.js testing environment
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
@@ -384,6 +720,12 @@ if (typeof module !== 'undefined' && module.exports) {
         isValidTimeRange,
         validateTimeRange,
         getTimeComponents,
-        TIMER_LIMITS
+        TIMER_LIMITS,
+        TimerUI,
+        renderTimeDisplay,
+        renderModeSelection,
+        renderButtonStates,
+        renderTimerState,
+        initializeDOM
     };
 }
