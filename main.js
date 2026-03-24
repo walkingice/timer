@@ -406,6 +406,7 @@ function initializeDOM() {
         startBtn: document.getElementById('start-btn'),
         pauseBtn: document.getElementById('pause-btn'),
         resetBtn: document.getElementById('reset-btn'),
+        zeroResetBtn: document.getElementById('zero-reset-btn'),
 
         // Knob buttons
         hoursPlus: document.querySelector('[data-unit="hours"][data-action="plus"]'),
@@ -473,6 +474,7 @@ function renderButtonStates(isRunning) {
     domElements.startBtn.disabled = isRunning;
     domElements.pauseBtn.disabled = !isRunning;
     domElements.resetBtn.disabled = false; // Always enabled
+    if (domElements.zeroResetBtn) domElements.zeroResetBtn.disabled = false; // Always enabled
 
     // Knob buttons state (disabled when running)
     const knobButtons = [
@@ -565,6 +567,9 @@ class TimerUI {
         if (domElements.resetBtn) {
             domElements.resetBtn.addEventListener('click', () => this.reset());
         }
+        if (domElements.zeroResetBtn) {
+            domElements.zeroResetBtn.addEventListener('click', () => this.zeroReset());
+        }
 
         // Mode selection
         if (domElements.modeCountup) {
@@ -653,6 +658,15 @@ class TimerUI {
      */
     reset() {
         this.timer.reset();
+        this.render();
+    }
+
+    /**
+     * Reset timer to zero regardless of mode
+     */
+    zeroReset() {
+        this.timer.pause(); // Stop if running
+        this.timer.setStartingValue(0); // Set both starting and current to 0
         this.render();
     }
 

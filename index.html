@@ -135,6 +135,7 @@
             display: flex;
             gap: 0.5rem;
             justify-content: center;
+            flex-wrap: wrap;
         }
 
         .knob-btn {
@@ -198,6 +199,66 @@
             color: #a0aec0;
             transform: none !important;
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Zero reset button */
+        .zero-reset-btn {
+            padding: 0.375rem 0.75rem;
+            border: 2px solid transparent;
+            border-radius: 16px;
+            background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
+            color: white;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            margin-top: 0.25rem;
+            min-width: 60px;
+            box-shadow: 0 2px 8px rgba(229, 62, 62, 0.3);
+        }
+
+        .zero-reset-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .zero-reset-btn:hover:not(:disabled) {
+            background: linear-gradient(135deg, #c53030 0%, #9c2626 100%);
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 4px 12px rgba(229, 62, 62, 0.4);
+        }
+
+        .zero-reset-btn:hover:not(:disabled)::before {
+            left: 100%;
+        }
+
+        .zero-reset-btn:active:not(:disabled) {
+            transform: translateY(0) scale(0.95);
+            transition: all 0.1s ease;
+        }
+
+        .zero-reset-btn:focus:not(:disabled) {
+            outline: none;
+            border-color: #e53e3e;
+            box-shadow: 0 0 0 3px rgba(229, 62, 62, 0.2);
+        }
+
+        .zero-reset-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            background: #f7fafc !important;
+            color: #a0aec0 !important;
+            border-color: #e2e8f0 !important;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1) !important;
+            transform: none !important;
         }
 
         /* Mode selection */
@@ -408,6 +469,12 @@
             .knob-buttons {
                 gap: 0.75rem;
             }
+
+            .zero-reset-btn {
+                font-size: 0.7rem;
+                padding: 0.25rem 0.5rem;
+                min-width: 50px;
+            }
         }
 
         @media (max-width: 380px) {
@@ -458,6 +525,12 @@
 
             header h1 {
                 font-size: 1.5rem;
+            }
+
+            .zero-reset-btn {
+                font-size: 0.625rem;
+                padding: 0.2rem 0.4rem;
+                min-width: 45px;
             }
         }
 
@@ -519,6 +592,7 @@
                     <div class="knob-buttons">
                         <button type="button" class="knob-btn knob-plus" data-unit="seconds" data-action="plus" aria-label="增加秒數">+</button>
                         <button type="button" class="knob-btn knob-minus" data-unit="seconds" data-action="minus" aria-label="減少秒數">-</button>
+                        <button type="button" id="zero-reset-btn" class="zero-reset-btn" aria-label="歸零重設">歸零</button>
                     </div>
                 </div>
             </div>

@@ -984,6 +984,88 @@ test.test('Action buttons integrate correctly with timer counting', function() {
     timer.pause();
 });
 
+// Zero Reset Button Tests
+
+test.test('TimerUI zeroReset stops timer and sets time to zero', function() {
+    const timerUI = new TimerUI();
+
+    // Set some time and start timer
+    timerUI.timer.setStartingValue(300); // 5 minutes
+    timerUI.timer.start();
+    this.assertTrue(timerUI.timer.isRunning(), 'Timer should be running');
+
+    // Use zero reset
+    timerUI.zeroReset();
+
+    this.assertFalse(timerUI.timer.isRunning(), 'Timer should be stopped after zero reset');
+    this.assertEqual(timerUI.timer.getCurrentValue(), 0, 'Current value should be 0 after zero reset');
+    this.assertEqual(timerUI.timer.getStartingValue(), 0, 'Starting value should be 0 after zero reset');
+});
+
+test.test('TimerUI zeroReset works in countdown mode', function() {
+    const timerUI = new TimerUI();
+
+    // Set countdown mode with some time
+    timerUI.setMode('countdown');
+    timerUI.adjustTime('minutes', 10); // 10 minutes
+    this.assertEqual(timerUI.timer.getCurrentValue(), 900, 'Should have 10 minutes (600s) set');
+
+    // Use zero reset
+    timerUI.zeroReset();
+
+    this.assertEqual(timerUI.timer.getCurrentValue(), 0, 'Should be zero after reset');
+    this.assertEqual(timerUI.timer.getStartingValue(), 0, 'Starting value should be zero');
+    this.assertEqual(timerUI.timer.getMode(), 'countdown', 'Mode should remain countdown');
+});
+
+test.test('TimerUI zeroReset works in countup mode', function() {
+    const timerUI = new TimerUI();
+
+    // Already in countup mode, adjust time
+    timerUI.adjustTime('hours', 1);
+    timerUI.adjustTime('minutes', 30); // 1.5 hours = 5400 seconds
+    this.assertEqual(timerUI.timer.getCurrentValue(), 5400, 'Should have 1.5 hours set');
+
+    // Use zero reset
+    timerUI.zeroReset();
+
+    this.assertEqual(timerUI.timer.getCurrentValue(), 0, 'Should be zero after reset');
+    this.assertEqual(timerUI.timer.getStartingValue(), 0, 'Starting value should be zero');
+    this.assertEqual(timerUI.timer.getMode(), 'countup', 'Mode should remain countup');
+});
+
+test.test('TimerUI zeroReset works when timer is running', function() {
+    const timerUI = new TimerUI();
+
+    // Set time and start timer
+    timerUI.adjustTime('minutes', 5);
+    timerUI.start();
+    this.assertTrue(timerUI.timer.isRunning(), 'Timer should be running');
+
+    // Use zero reset while running
+    timerUI.zeroReset();
+
+    this.assertFalse(timerUI.timer.isRunning(), 'Timer should be stopped after zero reset');
+    this.assertEqual(timerUI.timer.getCurrentValue(), 0, 'Time should be zero');
+    this.assertEqual(timerUI.timer.getStartingValue(), 0, 'Starting value should be zero');
+});
+
+test.test('TimerUI zeroReset works when timer is not running', function() {
+    const timerUI = new TimerUI();
+
+    // Set time but don't start
+    timerUI.adjustTime('seconds', 45);
+    this.assertFalse(timerUI.timer.isRunning(), 'Timer should not be running');
+    this.assertEqual(timerUI.timer.getCurrentValue(), 45, 'Should have 45 seconds set');
+
+    // Use zero reset
+    timerUI.zeroReset();
+
+    this.assertFalse(timerUI.timer.isRunning(), 'Timer should still not be running');
+    this.assertEqual(timerUI.timer.getCurrentValue(), 0, 'Time should be zero');
+    this.assertEqual(timerUI.timer.getStartingValue(), 0, 'Starting value should be zero');
+});
+
 // Run all tests
 if (require.main === module) {
     const success = test.run();
