@@ -89,9 +89,9 @@ const test = new TestFramework();
 test.test('Timer constructor initializes with correct default values', function() {
     const timer = new Timer();
 
-    this.assertEqual(timer.getMode(), 'countdown', 'Default mode should be countdown');
-    this.assertEqual(timer.getStartingValue(), 300, 'Default starting value should be 300 seconds (5 minutes)');
-    this.assertEqual(timer.getCurrentValue(), 300, 'Default current value should be 300 seconds');
+    this.assertEqual(timer.getMode(), 'countup', 'Default mode should be countup');
+    this.assertEqual(timer.getStartingValue(), 0, 'Default starting value should be 0 seconds');
+    this.assertEqual(timer.getCurrentValue(), 0, 'Default current value should be 0 seconds');
     this.assertFalse(timer.isRunning(), 'Timer should not be running initially');
 });
 
@@ -143,7 +143,7 @@ test.test('Timer current value can be set directly', function() {
 
     this.assertEqual(timer.getCurrentValue(), 150, 'Current value should be updated');
     // Starting value should remain unchanged
-    this.assertEqual(timer.getStartingValue(), 300, 'Starting value should remain unchanged');
+    this.assertEqual(timer.getStartingValue(), 0, 'Starting value should remain unchanged');
 });
 
 test.test('Timer reset restores current value to starting value', function() {
@@ -464,40 +464,40 @@ test.test('Timer mode change triggers onModeChange callback', function() {
 test.test('Mode change sets correct default values', function() {
     const timer = new Timer();
 
-    // Test countdown mode (default is already countdown)
-    this.assertEqual(timer.getMode(), 'countdown', 'Should start in countdown mode');
-    this.assertEqual(timer.getStartingValue(), 300, 'Countdown should default to 5 minutes (300 seconds)');
-    this.assertEqual(timer.getCurrentValue(), 300, 'Current value should match starting value');
-
-    // Switch to countup
-    timer.setMode('countup');
-    this.assertEqual(timer.getMode(), 'countup', 'Should switch to countup mode');
+    // Test countup mode (default is now countup)
+    this.assertEqual(timer.getMode(), 'countup', 'Should start in countup mode');
     this.assertEqual(timer.getStartingValue(), 0, 'Countup should default to 0 seconds');
     this.assertEqual(timer.getCurrentValue(), 0, 'Current value should match starting value');
 
-    // Switch back to countdown
+    // Switch to countdown
     timer.setMode('countdown');
-    this.assertEqual(timer.getMode(), 'countdown', 'Should switch back to countdown mode');
-    this.assertEqual(timer.getStartingValue(), 300, 'Should restore countdown default');
+    this.assertEqual(timer.getMode(), 'countdown', 'Should switch to countdown mode');
+    this.assertEqual(timer.getStartingValue(), 300, 'Countdown should default to 5 minutes (300 seconds)');
     this.assertEqual(timer.getCurrentValue(), 300, 'Current value should match starting value');
+
+    // Switch back to countup
+    timer.setMode('countup');
+    this.assertEqual(timer.getMode(), 'countup', 'Should switch back to countup mode');
+    this.assertEqual(timer.getStartingValue(), 0, 'Should restore countup default');
+    this.assertEqual(timer.getCurrentValue(), 0, 'Current value should match starting value');
 });
 
 test.test('TimerUI mode selection integrates correctly with timer model', function() {
     const timerUI = new TimerUI();
 
     // Test initial state
-    this.assertEqual(timerUI.timer.getMode(), 'countdown', 'Should start in countdown mode');
+    this.assertEqual(timerUI.timer.getMode(), 'countup', 'Should start in countup mode');
 
     // Test setMode through TimerUI
-    timerUI.setMode('countup');
-    this.assertEqual(timerUI.timer.getMode(), 'countup', 'TimerUI should update timer mode');
-    this.assertEqual(timerUI.timer.getStartingValue(), 0, 'Should set countup default value');
-    this.assertEqual(timerUI.timer.getCurrentValue(), 0, 'Current value should be updated');
-
     timerUI.setMode('countdown');
-    this.assertEqual(timerUI.timer.getMode(), 'countdown', 'Should switch back to countdown');
+    this.assertEqual(timerUI.timer.getMode(), 'countdown', 'TimerUI should update timer mode');
     this.assertEqual(timerUI.timer.getStartingValue(), 300, 'Should set countdown default value');
     this.assertEqual(timerUI.timer.getCurrentValue(), 300, 'Current value should be updated');
+
+    timerUI.setMode('countup');
+    this.assertEqual(timerUI.timer.getMode(), 'countup', 'Should switch back to countup');
+    this.assertEqual(timerUI.timer.getStartingValue(), 0, 'Should set countup default value');
+    this.assertEqual(timerUI.timer.getCurrentValue(), 0, 'Current value should be updated');
 });
 
 test.test('Mode selection preserves custom time when switching modes', function() {
@@ -626,15 +626,15 @@ test.test('TimerUI adjustTime accumulates correctly with multiple adjustments', 
 test.test('TimerUI adjustTime works correctly in different modes', function() {
     const timerUI = new TimerUI();
 
-    // Test in countdown mode (default)
-    timerUI.adjustTime('minutes', 10); // Add 10 minutes to default 5 minutes
-    this.assertEqual(timerUI.timer.getCurrentValue(), 900, 'Should adjust countdown time correctly'); // 15 minutes = 900 seconds
+    // Test in countup mode (default)
+    timerUI.adjustTime('minutes', 10); // Add 10 minutes to default 0
+    this.assertEqual(timerUI.timer.getCurrentValue(), 600, 'Should adjust countup time correctly'); // 10 minutes = 600 seconds
 
-    // Switch to countup mode
-    timerUI.setMode('countup'); // Resets to 0
+    // Switch to countdown mode
+    timerUI.setMode('countdown'); // Resets to 300
     timerUI.adjustTime('hours', 2);
     timerUI.adjustTime('minutes', 30);
-    this.assertEqual(timerUI.timer.getCurrentValue(), 9000, 'Should adjust countup time correctly'); // 2.5 hours = 9000 seconds
+    this.assertEqual(timerUI.timer.getCurrentValue(), 9300, 'Should adjust countdown time correctly'); // 300 + 2.5 hours = 9300 seconds
 });
 
 test.test('TimerUI adjustTime handles large adjustments correctly', function() {
@@ -675,21 +675,21 @@ test.test('TimerUI adjustTime updates both starting and current values', functio
 test.test('TimerUI knob buttons and mode selection integration', function() {
     const timerUI = new TimerUI();
 
-    // Adjust time in countdown mode
-    timerUI.adjustTime('minutes', 2); // Should be 7 minutes total (300 + 120 = 420)
-    this.assertEqual(timerUI.timer.getCurrentValue(), 420, 'Should adjust in countdown mode');
+    // Adjust time in countup mode
+    timerUI.adjustTime('minutes', 2); // Should be 2 minutes total (0 + 120 = 120)
+    this.assertEqual(timerUI.timer.getCurrentValue(), 120, 'Should adjust in countup mode');
 
     // Switch modes - should reset to new mode defaults
-    timerUI.setMode('countup');
-    this.assertEqual(timerUI.timer.getCurrentValue(), 0, 'Should reset to countup default after mode change');
-
-    // Adjust in countup mode
-    timerUI.adjustTime('seconds', 30);
-    this.assertEqual(timerUI.timer.getCurrentValue(), 30, 'Should adjust in countup mode');
-
-    // Switch back to countdown
     timerUI.setMode('countdown');
-    this.assertEqual(timerUI.timer.getCurrentValue(), 300, 'Should reset to countdown default');
+    this.assertEqual(timerUI.timer.getCurrentValue(), 300, 'Should reset to countdown default after mode change');
+
+    // Adjust in countdown mode
+    timerUI.adjustTime('seconds', 30);
+    this.assertEqual(timerUI.timer.getCurrentValue(), 330, 'Should adjust in countdown mode');
+
+    // Switch back to countup
+    timerUI.setMode('countup');
+    this.assertEqual(timerUI.timer.getCurrentValue(), 0, 'Should reset to countup default');
 });
 
 test.test('TimerUI adjustTime with timer running behavior', function() {

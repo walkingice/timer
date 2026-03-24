@@ -148,9 +148,9 @@ function getTimeComponents(totalSeconds) {
 class Timer {
     constructor() {
         // Core properties as specified in architecture
-        this.mode = 'countdown';                        // 'countup' or 'countdown'
-        this.starting_value = TIMER_LIMITS.DEFAULT_COUNTDOWN;  // seconds (5 mins default for countdown)
-        this.current_value = TIMER_LIMITS.DEFAULT_COUNTDOWN;   // current seconds
+        this.mode = 'countup';                          // 'countup' or 'countdown'
+        this.starting_value = 0;                        // seconds (0 default for countup)
+        this.current_value = 0;                         // current seconds
         this.is_running = false;                        // timer state
 
         // Additional properties for functionality
